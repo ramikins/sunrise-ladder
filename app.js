@@ -17,7 +17,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function mins(t, now) { return Math.max(0, Math.floor((now - t) / 60000)); }
   function clock(t) { return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
-  function chip(l) { return '<span class="chip ' + LV[l].cls + '">' + LV[l].name + '</span>'; }
+  function chip(l) { return '<span class="chip ' + LV[l].cls + '">' + LV[l].label + '</span>'; }
   function nm(d, id) { var p = d.players[id]; return esc(p ? p.name : '?'); }
   function team(d, ids) { return nm(d, ids[0]) + ' &amp; ' + nm(d, ids[1]); }
   function initials(n) { return String(n).split(' ').filter(Boolean).slice(0, 2).map(function (w) { return w[0].toUpperCase(); }).join(''); }
@@ -221,7 +221,7 @@
   /* ---------- shared pieces ---------- */
   function courtCard(c, d, now, hlIds) {
     var g = c.game, cls = g ? LV[g.level].cls : '';
-    var head = '<div class="court-head"><div class="court-no"><small>COURT</small>' + c.id + '</div>' + (g ? chip(g.level) : '<span class="chip ghost">' + LV[c.level].name + '</span>') +
+    var head = '<div class="court-head"><div class="court-no"><small>COURT</small>' + c.id + '</div>' + (g ? chip(g.level) : '<span class="chip ghost">' + LV[c.level].label + '</span>') +
       (g ? '<span class="time">' + mins(g.startedAt, now) + ' min</span>' : '') + '</div>';
     var body;
     if (c.off) body = '<div class="idle">Court closed</div>';
@@ -231,7 +231,7 @@
       var hB = hlIds && g.b.some(function (i) { return hlIds.indexOf(i) >= 0; });
       body = '<div class="teams"><div class="team' + (hA ? ' hl' : '') + '"><span class="names">' + team(d, g.a) + '</span></div><div class="vs">VS</div>' +
         '<div class="team' + (hB ? ' hl' : '') + '"><span class="names">' + team(d, g.b) + '</span></div></div>' +
-        (g.level !== c.level ? '<div class="small muted" style="margin-top:8px">' + LV[c.level].name + ' court, helping out</div>' : '');
+        (g.level !== c.level ? '<div class="small muted" style="margin-top:8px">' + LV[c.level].label + ' court, helping out</div>' : '');
     }
     return '<div class="card court ' + cls + (c.off ? ' off' : '') + '">' + head + body + '</div>';
   }
@@ -286,11 +286,11 @@
   }
 
   function statusLine(d, p, now) {
-    if (p.status === 'playing') return 'On <b>Court ' + p.court + '</b> now, playing ' + LV[p.level].name;
+    if (p.status === 'playing') return 'On <b>Court ' + p.court + '</b> now, playing ' + LV[p.level].label;
     if (p.status === 'resting') return 'Resting. Tell the host when you are ready.';
     if (p.status === 'left') return 'Checked out';
     var pos = d.queues[p.level].indexOf(p.id) + 1;
-    return '<b>#' + pos + '</b> in line at ' + LV[p.level].name + ' (waiting ' + mins(p.queuedAt, now) + ' min)' + (pos <= 4 ? '. <b>You are up next, get your paddle ready!</b>' : '');
+    return '<b>#' + pos + '</b> in line at ' + LV[p.level].label + ' (waiting ' + mins(p.queuedAt, now) + ' min)' + (pos <= 4 ? '. <b>You are up next, get your paddle ready!</b>' : '');
   }
 
   /* ---------- public views ---------- */
@@ -356,7 +356,7 @@
     if (fresh || !document.getElementById('ctl-dyn')) {
       el.innerHTML = '<div class="checkin"><h2>Check in a player</h2><form id="ci"><label class="sr" for="ci-name">Player name</label>' +
         '<input id="ci-name" type="text" placeholder="Type a name, press Enter" autocomplete="off" autocapitalize="words" enterkeyhint="done" required>' +
-        '<label class="sr" for="ci-level">Starting level</label><select id="ci-level"><option value="auto">Auto (shortest wait)</option><option value="1">Challenger</option><option value="2">Contender</option><option value="3">Elite</option></select>' +
+        '<label class="sr" for="ci-level">Starting level</label><select id="ci-level"><option value="auto">Auto (shortest wait)</option><option value="1">Level 1 · Challenger</option><option value="2">Level 2 · Contender</option><option value="3">Level 3 · Elite</option></select>' +
         '<button class="btn sun" type="submit">Add</button></form><div class="hint">Auto picks the level (1 to 3) where he gets on court soonest. The Summit is earned, never a starting level.</div></div>' +
         '<div id="ctl-dyn"></div>';
     }
@@ -379,7 +379,7 @@
       (!d.settings.autoFill ? '<button class="btn sun" data-act="fill">Call next groups</button>' : '<span class="small muted">Next groups are called automatically</span>') + '</div>';
     var cards = d.courts.map(function (c) {
       var g = c.game;
-      var top = '<div class="court-head"><div class="court-no"><small>COURT</small>' + c.id + '</div>' + (g ? chip(g.level) : '<span class="chip ghost">' + LV[c.level].name + '</span>') +
+      var top = '<div class="court-head"><div class="court-no"><small>COURT</small>' + c.id + '</div>' + (g ? chip(g.level) : '<span class="chip ghost">' + LV[c.level].label + '</span>') +
         (g ? '<span class="time">' + mins(g.startedAt, now) + ' min</span>' : '') + '</div>';
       if (!g) return '<div class="card court' + (c.off ? ' off' : '') + '">' + top + '<div class="idle">' + (c.off ? 'Court closed' : 'Waiting for 4 players at one level') + '</div>' +
         '<div class="court-actions"><button class="btn light small" data-act="court" data-c="' + c.id + '">' + (c.off ? 'Open court' : 'Close court') + '</button></div></div>';
@@ -423,7 +423,7 @@
     var rows = ps.map(function (p) {
       var st = p.status === 'playing' ? 'Court ' + p.court : p.status === 'queue' ? '#' + (d.queues[p.level].indexOf(p.id) + 1) + ' in line · ' + mins(p.queuedAt, now) + 'm' : p.status === 'resting' ? 'Resting' : 'Left';
       var lvl = p.status === 'playing' ? chip(p.level) : '<label class="sr" for="lv-' + p.id + '">Level for ' + esc(p.name) + '</label><select id="lv-' + p.id + '" data-change="setlevel" data-p="' + p.id + '">' +
-        [1, 2, 3, 4].map(function (l) { return '<option value="' + l + '"' + (l === p.level ? ' selected' : '') + '>' + LV[l].name + '</option>'; }).join('') + '</select>';
+        [1, 2, 3, 4].map(function (l) { return '<option value="' + l + '"' + (l === p.level ? ' selected' : '') + '>' + LV[l].label + '</option>'; }).join('') + '</select>';
       var acts = p.status === 'playing' ? '' :
         (p.status === 'left' ? '<button class="btn light small" data-act="return" data-p="' + p.id + '">Check back in</button>' :
           '<button class="btn light small" data-act="rest" data-p="' + p.id + '" data-v="' + (p.status === 'resting' ? 0 : 1) + '">' + (p.status === 'resting' ? 'Back in line' : 'Rest') + '</button>' +
@@ -457,7 +457,7 @@
     var S = d.settings, s = store.state.session;
     var map = S.courts.map(function (c) {
       return '<div class="field"><label for="cm-' + c.id + '">Court ' + c.id + '</label><select id="cm-' + c.id + '" data-change="courtlevel" data-c="' + c.id + '">' +
-        [1, 2, 3, 4].map(function (l) { return '<option value="' + l + '"' + (l === c.level ? ' selected' : '') + '>' + LV[l].name + '</option>'; }).join('') + '</select></div>';
+        [1, 2, 3, 4].map(function (l) { return '<option value="' + l + '"' + (l === c.level ? ' selected' : '') + '>' + LV[l].label + '</option>'; }).join('') + '</select></div>';
     }).join('');
     return '<div class="section card"><div class="sec-head"><h2>Session</h2></div><div class="form-grid">' +
       '<div class="field"><label for="st-name">Event name</label><input id="st-name" type="text" data-keep="st-name" data-change="set" data-k="name" value="' + esc(s.name) + '"></div>' +
@@ -505,8 +505,8 @@
         return act('addPlayer', { name: name, level: lvl, allowDup: allowDup }).then(function (info) {
           inp.value = ''; inp.focus();
           var d = D(), p = d.players[info.id];
-          toast(p.status === 'playing' ? p.name + ' → Court ' + p.court + ' now (' + LV[p.level].name + ')'
-            : p.name + ' added to ' + LV[p.level].name + ', #' + (d.queues[p.level].indexOf(p.id) + 1) + ' in line');
+          toast(p.status === 'playing' ? p.name + ' → Court ' + p.court + ' now (' + LV[p.level].label + ')'
+            : p.name + ' added to ' + LV[p.level].label + ', #' + (d.queues[p.level].indexOf(p.id) + 1) + ' in line');
         }, function (err) {
           if (err.code === 'dup' && confirm(err.message + '. Add another player with the same name?')) return add(true);
           if (err.code !== 'dup') toast(friendly(err), true);
@@ -532,8 +532,8 @@
       if (!confirm('Replace ' + pname(d, out) + ' with the next player in line? ' + pname(d, out) + ' will be marked as resting.')) { t.value = ''; return; }
       run('replacePlayer', { gameId: t.getAttribute('data-g'), pid: out }, function (info) { return pname(D(), info.inId) + ' is in for ' + pname(d, out); });
     }
-    if (k === 'setlevel') run('setLevel', { id: t.getAttribute('data-p'), level: t.value }, function () { return pname(d, t.getAttribute('data-p')) + ' moved to ' + LV[+t.value].name; });
-    if (k === 'courtlevel') run('setCourtLevel', { court: +t.getAttribute('data-c'), level: t.value }, 'Court ' + t.getAttribute('data-c') + ' is now ' + LV[+t.value].name);
+    if (k === 'setlevel') run('setLevel', { id: t.getAttribute('data-p'), level: t.value }, function () { return pname(d, t.getAttribute('data-p')) + ' moved to ' + LV[+t.value].label; });
+    if (k === 'courtlevel') run('setCourtLevel', { court: +t.getAttribute('data-c'), level: t.value }, 'Court ' + t.getAttribute('data-c') + ' is now ' + LV[+t.value].label);
     if (k === 'set') {
       var o = {}; o[t.getAttribute('data-k')] = t.type === 'checkbox' ? t.checked : t.value;
       run('updateSettings', o, 'Saved').then(function () { if (o.name) shell(); });
@@ -599,12 +599,12 @@
     }
     if (a === 'csv-standings') {
       download('sunrise-ladder-standings-' + store.state.session.date + '.csv', [['Rank', 'Player', 'Level now', 'Wins', 'Losses', 'Games', 'Best Summit streak', 'Champion']].concat(
-        standings(d).map(function (x, i) { return [i + 1, x.name, LV[x.level].name, x.wins, x.losses, x.games, x.best, x.champion ? 'Yes' : '']; })));
+        standings(d).map(function (x, i) { return [i + 1, x.name, LV[x.level].label, x.wins, x.losses, x.games, x.best, x.champion ? 'Yes' : '']; })));
     }
     if (a === 'csv-games') {
       download('sunrise-ladder-games-' + store.state.session.date + '.csv', [['Game', 'Court', 'Level', 'Start', 'End', 'Team A', 'Team B', 'Winner', 'Score A', 'Score B', 'Voided']].concat(
         store.state.games.map(function (x) {
-          return [x.id, x.court, LV[x.level].name, clock(x.startedAt), x.endedAt ? clock(x.endedAt) : '', pname(d, x.a[0]) + ' & ' + pname(d, x.a[1]), pname(d, x.b[0]) + ' & ' + pname(d, x.b[1]),
+          return [x.id, x.court, LV[x.level].label, clock(x.startedAt), x.endedAt ? clock(x.endedAt) : '', pname(d, x.a[0]) + ' & ' + pname(d, x.a[1]), pname(d, x.b[0]) + ' & ' + pname(d, x.b[1]),
             x.winner || '', x.sa == null ? '' : x.sa, x.sb == null ? '' : x.sb, x.void ? 'Yes' : ''];
         })));
     }

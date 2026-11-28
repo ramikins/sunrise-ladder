@@ -6,10 +6,10 @@
   'use strict';
 
   var LEVELS = [null,
-    { n: 1, name: 'Challenger', cls: 'l1' },
-    { n: 2, name: 'Contender', cls: 'l2' },
-    { n: 3, name: 'Elite', cls: 'l3' },
-    { n: 4, name: 'The Summit', cls: 'l4' }];
+    { n: 1, name: 'Challenger', label: 'Level 1 · Challenger', cls: 'l1' },
+    { n: 2, name: 'Contender', label: 'Level 2 · Contender', cls: 'l2' },
+    { n: 3, name: 'Elite', label: 'Level 3 · Elite', cls: 'l3' },
+    { n: 4, name: 'The Summit', label: 'Level 4 · The Summit', cls: 'l4' }];
 
   function isoDate(t) {
     var d = new Date(t);

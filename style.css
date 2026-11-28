@@ -69,7 +69,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 18px 16px 40px; }
 
 /* Queues */
 .queue h3 { font-size: 15px; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--green); }
-.queue h3 .count { margin-left: auto; font-family: var(--body); font-weight: 800; font-size: 12px; color: var(--muted); }
+.queue h3 .count { margin-left: auto; white-space: nowrap; font-family: var(--body); font-weight: 800; font-size: 12px; color: var(--muted); }
 .qlist { list-style: none; margin: 0; padding: 0; }
 .qlist li { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-top: 1px solid #F1EBDF; font-weight: 600; }
 .qlist li:first-child { border-top: 0; }
@@ -196,7 +196,9 @@ body.tv main { max-width: none; padding: 0; }
 .tv .court-no { color: #fff; font-size: 2vw; }
 .tv .court-no small, .tv .time, .tv .muted, .tv .idle, .tv .vs { color: #A9C8B8; }
 .tv .team { background: #0B3624; font-size: 1vw; min-height: 0; padding: .6vw .8vw; }
-.tv .chip { font-size: .8vw; }
+.tv .chip { font-size: .66vw; padding: .2vw .5vw; letter-spacing: .3px; }
+.tv .time { font-size: .72vw; flex: none; }
+.tv .court-head { gap: .4vw; }
 .tv .sec-head h2 { color: var(--sun); font-size: 1.6vw; }
 .tv .sec-head .sub { color: #A9C8B8; font-size: 1vw; }
 .tv .queues { grid-template-columns: repeat(4, 1fr); gap: 1vw; }
