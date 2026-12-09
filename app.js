@@ -372,6 +372,31 @@
     keepRender(dyn, html);
   }
 
+  function pairings(g) {
+    var f = g.a.concat(g.b).slice().sort();
+    return [[[f[0], f[1]], [f[2], f[3]]], [[f[0], f[2]], [f[1], f[3]]], [[f[0], f[3]], [f[1], f[2]]]];
+  }
+  function samePair(x, y) { return x.slice().sort().join() === y.slice().sort().join(); }
+  function currentPairing(g, ps) {
+    for (var i = 0; i < ps.length; i++) if (samePair(ps[i][0], g.a) || samePair(ps[i][1], g.a)) return i;
+    return 0;
+  }
+  function partnersSelect(d, g) {
+    var ps = pairings(g), cur = currentPairing(g, ps);
+    return '<div class="court-actions"><label class="small muted" for="pt-' + g.id + '" style="font-weight:800">Partners</label><select id="pt-' + g.id + '" data-change="teams" data-g="' + g.id + '" style="width:100%">' +
+      ps.map(function (p, i) { return '<option value="' + i + '"' + (i === cur ? ' selected' : '') + '>' + team(d, p[0]) + '  vs  ' + team(d, p[1]) + '</option>'; }).join('') + '</select></div>';
+  }
+  function fixResultSelect(d, g) {
+    var ps = pairings(g), cur = currentPairing(g, ps), opts = '';
+    var winTeam = g.winner === 'A' ? g.a : g.b;
+    ps.forEach(function (p, i) {
+      [0, 1].forEach(function (w) {
+        var sel = i === cur && samePair(p[w], winTeam);
+        opts += '<option value="' + i + ':' + w + '"' + (sel ? ' selected' : '') + '>' + team(d, p[w]) + ' beat ' + team(d, p[1 - w]) + '</option>';
+      });
+    });
+    return '<label class="sr" for="fx-' + g.id + '">Fix teams and winner</label><select id="fx-' + g.id + '" data-change="fixresult" data-g="' + g.id + '" title="Fix teams">' + opts + '</select>';
+  }
   function ctlCourts(d, now) {
     var waiting = [1, 2, 3, 4].reduce(function (a, l) { return a + d.queues[l].length; }, 0);
     var resting = d.list.filter(function (p) { return p.status === 'resting'; }).length;
@@ -390,6 +415,7 @@
       }
       var opts = g.a.concat(g.b).map(function (id) { return '<option value="' + id + '">' + nm(d, id) + '</option>'; }).join('');
       return '<div class="card court ' + LV[g.level].cls + '">' + top + '<div class="teams">' + row('A', g.a) + '<div class="vs">VS</div>' + row('B', g.b) + '</div>' +
+        partnersSelect(d, g) +
         '<div class="court-actions"><label class="sr" for="rp-' + g.id + '">Replace a no-show</label><select id="rp-' + g.id + '" data-change="replace" data-g="' + g.id + '"><option value="">No-show? Replace…</option>' + opts + '</select>' +
         '<button class="btn warn small" data-act="cancel" data-g="' + g.id + '">Cancel game</button></div></div>';
     }).join('');
@@ -409,7 +435,7 @@
         '<div class="' + (wA ? 'w' : 'l') + '">' + (wA ? 'WON · ' : '') + team(d, g.a) + '</div><div class="' + (!wA ? 'w' : 'l') + '">' + (!wA ? 'WON · ' : '') + team(d, g.b) + '</div>' +
         (sc ? '<div class="small muted">Score ' + sc + '</div>' : '') + '</div><div class="row" style="justify-content:flex-end">' +
         (g.void ? '<button class="btn light small" data-act="restore" data-g="' + g.id + '">Restore</button>' :
-          '<button class="btn light small" data-act="swapwin" data-g="' + g.id + '">Swap winner</button><button class="btn light small" data-act="editscore" data-g="' + g.id + '">Edit score</button><button class="btn warn small" data-act="void" data-g="' + g.id + '">Void</button>') +
+          fixResultSelect(d, g) + '<button class="btn light small" data-act="swapwin" data-g="' + g.id + '">Swap winner</button><button class="btn light small" data-act="editscore" data-g="' + g.id + '">Edit score</button><button class="btn warn small" data-act="void" data-g="' + g.id + '">Void</button>') +
         '</div></div>';
     }).join('');
     return '<p class="small muted">Fixing a result updates wins, levels, Summit streaks and champions right away. Players already back on court keep playing.</p><div class="res-list">' + list + '</div>' +
@@ -527,6 +553,20 @@
   document.addEventListener('change', function (e) {
     var t = e.target, k = t.getAttribute('data-change'); if (!k) return;
     var d = D();
+    if (k === 'teams' || k === 'fixresult') {
+      var gm = store.state.games.filter(function (x) { return x.id === t.getAttribute('data-g'); })[0];
+      if (!gm) return;
+      var parts = String(t.value).split(':'), p = pairings(gm)[+parts[0]];
+      if (k === 'teams') {
+        run('setTeams', { id: gm.id, a: p[0], b: p[1] }, function () { return 'Partners updated: ' + (team(D(), p[0]) + ' vs ' + team(D(), p[1])).replace(/&amp;/g, '&'); });
+      } else {
+        var w = +parts[1];
+        var args = { id: gm.id, a: p[w], b: p[1 - w], winner: 'A' };
+        if (gm.sa != null || gm.sb != null) { var hi = Math.max(gm.sa || 0, gm.sb || 0), lo = Math.min(gm.sa || 0, gm.sb || 0); args.sa = hi; args.sb = lo; }
+        run('setTeams', args, 'Result fixed. Wins, levels and streaks updated.');
+      }
+      return;
+    }
     if (k === 'replace' && t.value) {
       var out = t.value;
       if (!confirm('Replace ' + pname(d, out) + ' with the next player in line? ' + pname(d, out) + ' will be marked as resting.')) { t.value = ''; return; }

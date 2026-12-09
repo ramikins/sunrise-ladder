@@ -147,6 +147,8 @@ tr.top3 td:first-child { font-family: var(--head); color: var(--green); }
 .score { width: 64px; text-align: center; }
 .swap { background: none; border: 0; color: var(--salmon2); font-weight: 800; font-size: 12px; cursor: pointer; padding: 4px 6px; min-height: 32px; text-decoration: underline; }
 .court-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.court-actions select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+.res select { min-width: 0; max-width: 100%; }
 .res { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
 .res .t { font-weight: 800; color: var(--muted); font-size: 12px; text-align: center; min-width: 54px; }
 .res .w { color: var(--green); font-weight: 800; }

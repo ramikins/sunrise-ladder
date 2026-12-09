@@ -231,6 +231,22 @@
       var p = findPlayer(s, a.pid); p.resting = true;
       return { inId: next };
     },
+    // Host overrule: record the partners who actually played (and, for a finished game, who won).
+    setTeams: function (s, a) {
+      var g = findGame(s, a.id);
+      if (g.void) throw new Error('That game was voided');
+      var four = g.a.concat(g.b).slice().sort().join(',');
+      var na = a.a || [], nb = a.b || [];
+      if (na.length !== 2 || nb.length !== 2 || na.concat(nb).slice().sort().join(',') !== four) throw new Error('Pick the same four players');
+      g.a = na.slice(); g.b = nb.slice();
+      if (g.endedAt) {
+        if (a.winner === 'A' || a.winner === 'B') g.winner = a.winner;
+        if ('sa' in a) g.sa = score(a.sa);
+        if ('sb' in a) g.sb = score(a.sb);
+        g.edited = true;
+      }
+      return {};
+    },
     setResting: function (s, a, now) {
       if (isPlaying(s, a.id)) throw new Error('Finish or replace his game first');
       var p = findPlayer(s, a.id); p.resting = !!a.resting; if (!a.resting) p.readyAt = now; return {};
