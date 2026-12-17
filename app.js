@@ -489,6 +489,7 @@
       '<div class="field"><label for="st-name">Event name</label><input id="st-name" type="text" data-keep="st-name" data-change="set" data-k="name" value="' + esc(s.name) + '"></div>' +
       '<div class="field"><label for="st-date">Date</label><input id="st-date" type="date" data-change="set" data-k="date" value="' + esc(s.date) + '"></div>' +
       '<div class="field"><label for="st-target">Straight Summit wins for a prize</label><input id="st-target" type="number" min="1" max="20" data-change="set" data-k="streakTarget" value="' + S.streakTarget + '"></div>' +
+      '<div class="field"><label for="st-courts">Number of courts</label><input id="st-courts" type="number" min="1" max="24" data-change="set" data-k="courtCount" value="' + S.courts.length + '"></div>' +
       '<div class="field"><label for="st-max">Number of prizes</label><input id="st-max" type="number" min="0" max="50" data-change="set" data-k="maxWinners" value="' + S.maxWinners + '"></div>' +
       '</div><div class="section" style="display:grid;gap:12px">' +
       '<label class="check"><input type="checkbox" data-change="set" data-k="autoFill"' + (S.autoFill ? ' checked' : '') + '><span>Call the next group automatically when a court frees up</span></label>' +
@@ -574,6 +575,12 @@
     }
     if (k === 'setlevel') run('setLevel', { id: t.getAttribute('data-p'), level: t.value }, function () { return pname(d, t.getAttribute('data-p')) + ' moved to ' + LV[+t.value].label; });
     if (k === 'courtlevel') run('setCourtLevel', { court: +t.getAttribute('data-c'), level: t.value }, 'Court ' + t.getAttribute('data-c') + ' is now ' + LV[+t.value].label);
+    if (k === 'set' && t.getAttribute('data-k') === 'courtCount') {
+      var before = store.state.settings.courts.length;
+      run('setCourtCount', { count: t.value }, function (i) { return 'Now using ' + i.count + ' court' + (i.count > 1 ? 's' : '') + '. Court levels were rebalanced; adjust them below if needed.'; })
+        .then(function (ok) { if (!ok) { t.value = before; } });
+      return;
+    }
     if (k === 'set') {
       var o = {}; o[t.getAttribute('data-k')] = t.type === 'checkbox' ? t.checked : t.value;
       run('updateSettings', o, 'Saved').then(function () { if (o.name) shell(); });

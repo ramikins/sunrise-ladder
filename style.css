@@ -159,7 +159,7 @@ tr.top3 td:first-child { font-family: var(--head); color: var(--green); }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 600; color: var(--ink); font-size: 14px; }
 .check input { width: 22px; height: 22px; margin-top: 1px; }
-.court-map { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.court-map { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
 .login { max-width: 420px; margin: 30px auto; }
 .login form { display: grid; gap: 10px; }
 .warnbox { background: #FBE3D6; color: #6E2405; border-radius: 10px; padding: 10px 12px; font-weight: 600; font-size: 13px; }

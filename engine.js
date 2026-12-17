@@ -17,13 +17,21 @@
     return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
   }
 
+  // Balanced court map for n courts: equal share per level, extras go to Levels 1, 2, 3.
+  function courtMap(n) {
+    var per = [0, 0, 0, 0, 0], base = Math.floor(n / 4), r = n % 4, out = [], id = 1;
+    for (var L = 1; L <= 4; L++) per[L] = base + (L <= r ? 1 : 0);
+    for (L = 1; L <= 4; L++) for (var k = 0; k < per[L]; k++) out.push({ id: id++, level: L });
+    return out;
+  }
+
   function defaultSettings() {
     return {
       streakTarget: 5,      // straight Summit wins for a prize
       maxWinners: 4,        // prizes available
       summitOnly: true,     // Summit games only on Summit courts
       autoFill: true,       // call the next group as soon as a court frees
-      courts: [1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return { id: i, level: Math.ceil(i / 2) }; })
+      courts: courtMap(8)
     };
   }
 
@@ -146,7 +154,7 @@
     var best = 0, bestKey = null;
     [1, 2, 3, 4].forEach(function (L) {
       if (q[L].length < 4) return;
-      if (L === 4 && S.summitOnly && c.level !== 4) return;
+      if (L === 4 && S.summitOnly && c.level !== 4 && S.courts.some(function (k) { return k.level === 4; })) return;
       var wait = now - d.players[q[L][0]].queuedAt;
       var key = [-wait, Math.abs(L - c.level)];
       if (!bestKey || key[0] < bestKey[0] || (key[0] === bestKey[0] && key[1] < bestKey[1])) { best = L; bestKey = key; }
@@ -270,6 +278,16 @@
       if (i >= 0) s.off.splice(i, 1); else s.off.push(a.court);
       return { off: i < 0 };
     },
+    setCourtCount: function (s, a) {
+      var n = parseInt(a.count, 10);
+      if (!(n >= 1 && n <= 24)) throw new Error('Number of courts must be 1 to 24');
+      var busy = s.games.filter(function (g) { return !g.void && !g.endedAt && g.court > n; })
+        .map(function (g) { return g.court; }).sort(function (x, y) { return x - y; });
+      if (busy.length) throw new Error('Court ' + busy.join(' & ') + ' still ' + (busy.length > 1 ? 'have games' : 'has a game') + '. Finish or cancel ' + (busy.length > 1 ? 'them' : 'it') + ' first.');
+      s.settings.courts = courtMap(n);
+      s.off = (s.off || []).filter(function (c) { return c <= n; });
+      return { count: n };
+    },
     setCourtLevel: function (s, a) {
       s.settings.courts.forEach(function (c) { if (c.id === a.court) c.level = clamp(parseInt(a.level, 10)); });
       return {};
@@ -302,7 +320,7 @@
   }
 
   var api = { LEVELS: LEVELS, defaultState: defaultState, derive: derive, run: run, fill: fill,
-    chooseLevel: chooseLevel, isoDate: isoDate, clone: clone };
+    chooseLevel: chooseLevel, isoDate: isoDate, clone: clone, courtMap: courtMap };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Ladder = api;
 })(this);
