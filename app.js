@@ -221,7 +221,7 @@
   /* ---------- shared pieces ---------- */
   function courtCard(c, d, now, hlIds) {
     var g = c.game, cls = g ? LV[g.level].cls : '';
-    var head = '<div class="court-head"><div class="court-no"><small>COURT</small>' + c.id + '</div>' + (g ? chip(g.level) : '<span class="chip ghost">' + LV[c.level].label + '</span>') +
+    var head = '<div class="court-head"><div class="court-no"><small>COURT</small>' + c.id + '</div>' + (g ? chip(g.level) : '<span class="chip ghost">' + ((d.settings.flex || !c.level) ? 'Open court' : LV[c.level].label) + '</span>') +
       (g ? '<span class="time">' + mins(g.startedAt, now) + ' min</span>' : '') + '</div>';
     var body;
     if (c.off) body = '<div class="idle">Court closed</div>';
@@ -231,7 +231,7 @@
       var hB = hlIds && g.b.some(function (i) { return hlIds.indexOf(i) >= 0; });
       body = '<div class="teams"><div class="team' + (hA ? ' hl' : '') + '"><span class="names">' + team(d, g.a) + '</span></div><div class="vs">VS</div>' +
         '<div class="team' + (hB ? ' hl' : '') + '"><span class="names">' + team(d, g.b) + '</span></div></div>' +
-        (g.level !== c.level ? '<div class="small muted" style="margin-top:8px">' + LV[c.level].label + ' court, helping out</div>' : '');
+        (!d.settings.flex && c.level && g.level !== c.level ? '<div class="small muted" style="margin-top:8px">' + LV[c.level].label + ' court, helping out</div>' : '');
     }
     return '<div class="card court ' + cls + (c.off ? ' off' : '') + '">' + head + body + '</div>';
   }
@@ -245,14 +245,15 @@
         '<span class="w' + (m >= LONG_WAIT ? ' long' : '') + '">' + (m < 1 ? 'now' : m + 'm') + '</span></li>';
     }).join('');
     var more = limit && q.length > limit ? '<li class="empty">+' + (q.length - limit) + ' more</li>' : '';
-    return '<div class="card queue"><h3>' + chip(L4) + '<span class="count">' + q.length + ' waiting</span></h3>' +
+    var avgTxt = q.length ? ' · next ' + Math.min(4, q.length) + ' avg ' + Math.round(L.nextFourWait(d, L4, now) / 60000) + 'm' : '';
+    return '<div class="card queue"><h3>' + chip(L4) + '<span class="count">' + q.length + ' waiting' + avgTxt + '</span></h3>' +
       (q.length ? '<ol class="qlist">' + items + more + '</ol>' : '<div class="empty">No one waiting</div>') + '</div>';
   }
 
   function prizeBar(d) {
     var S = d.settings, left = Math.max(0, S.maxWinners - d.champions.length);
     var txt = S.maxWinners > 0
-      ? 'Win <strong>' + S.streakTarget + ' straight games</strong> on The Summit (Courts ' + summitCourts(d) + ') to win a prize. <strong>' + left + ' of ' + S.maxWinners + '</strong> prizes left.'
+      ? 'Win <strong>' + S.streakTarget + ' straight games</strong> on The Summit' + ((S.flex || summitCourts(d) === '—') ? '' : ' (Courts ' + summitCourts(d) + ')') + ' to win a prize. <strong>' + left + ' of ' + S.maxWinners + '</strong> prizes left.'
       : 'Climb to The Summit and stay there.';
     return '<div class="prize">' + window.LOGO_ICON + '<div>' + txt + '</div></div>';
   }
@@ -404,7 +405,7 @@
       (!d.settings.autoFill ? '<button class="btn sun" data-act="fill">Call next groups</button>' : '<span class="small muted">Next groups are called automatically</span>') + '</div>';
     var cards = d.courts.map(function (c) {
       var g = c.game;
-      var top = '<div class="court-head"><div class="court-no"><small>COURT</small>' + c.id + '</div>' + (g ? chip(g.level) : '<span class="chip ghost">' + LV[c.level].label + '</span>') +
+      var top = '<div class="court-head"><div class="court-no"><small>COURT</small>' + c.id + '</div>' + (g ? chip(g.level) : '<span class="chip ghost">' + ((d.settings.flex || !c.level) ? 'Open court' : LV[c.level].label) + '</span>') +
         (g ? '<span class="time">' + mins(g.startedAt, now) + ' min</span>' : '') + '</div>';
       if (!g) return '<div class="card court' + (c.off ? ' off' : '') + '">' + top + '<div class="idle">' + (c.off ? 'Court closed' : 'Waiting for 4 players at one level') + '</div>' +
         '<div class="court-actions"><button class="btn light small" data-act="court" data-c="' + c.id + '">' + (c.off ? 'Open court' : 'Close court') + '</button></div></div>';
@@ -483,7 +484,7 @@
     var S = d.settings, s = store.state.session;
     var map = S.courts.map(function (c) {
       return '<div class="field"><label for="cm-' + c.id + '">Court ' + c.id + '</label><select id="cm-' + c.id + '" data-change="courtlevel" data-c="' + c.id + '">' +
-        [1, 2, 3, 4].map(function (l) { return '<option value="' + l + '"' + (l === c.level ? ' selected' : '') + '>' + LV[l].label + '</option>'; }).join('') + '</select></div>';
+        [0, 1, 2, 3, 4].map(function (l) { var cur = S.flex ? 0 : c.level; return '<option value="' + l + '"' + (l === cur ? ' selected' : '') + '>' + (l ? LV[l].label : 'Flexible (any level)') + '</option>'; }).join('') + '</select></div>';
     }).join('');
     return '<div class="section card"><div class="sec-head"><h2>Session</h2></div><div class="form-grid">' +
       '<div class="field"><label for="st-name">Event name</label><input id="st-name" type="text" data-keep="st-name" data-change="set" data-k="name" value="' + esc(s.name) + '"></div>' +
@@ -493,9 +494,11 @@
       '<div class="field"><label for="st-max">Number of prizes</label><input id="st-max" type="number" min="0" max="50" data-change="set" data-k="maxWinners" value="' + S.maxWinners + '"></div>' +
       '</div><div class="section" style="display:grid;gap:12px">' +
       '<label class="check"><input type="checkbox" data-change="set" data-k="autoFill"' + (S.autoFill ? ' checked' : '') + '><span>Call the next group automatically when a court frees up</span></label>' +
-      '<label class="check"><input type="checkbox" data-change="set" data-k="summitOnly"' + (S.summitOnly ? ' checked' : '') + '><span>Summit games only on Summit courts (other courts still help the busy lower levels)</span></label>' +
+      '<label class="check"><input type="checkbox" data-change="set" data-k="summitOnly"' + (S.summitOnly ? ' checked' : '') + '><span>Summit games only on Summit courts (applies when at least one court is set to The Summit)</span></label>' +
       '</div></div>' +
-      '<div class="section card"><div class="sec-head"><h2>Court levels</h2><span class="sub">Home level of each court. Any free court still takes the group that has waited longest.</span></div><div class="court-map">' + map + '</div></div>' +
+      '<div class="section card"><div class="sec-head"><h2>Court levels</h2><span class="sub">Pick a level for each court, or <b>Flexible</b>: that court takes whichever level&#39;s next 4 players have waited longest on average.</span></div>' +
+      '<div class="row" style="margin-bottom:12px"><button class="btn light small" data-act="allflex">Make all courts flexible</button><button class="btn light small" data-act="balanced">Reset to balanced levels</button></div>' +
+      '<div class="court-map">' + map + '</div></div>' +
       '<div class="section card"><div class="sec-head"><h2>Downloads</h2></div><div class="row"><button class="btn light" data-act="csv-standings">Standings (CSV)</button><button class="btn light" data-act="csv-games">All games (CSV)</button></div></div>' +
       (DEMO ? '<div class="section card"><div class="sec-head"><h2>Practice tools</h2><span class="sub">Only in practice mode</span></div><div class="row"><button class="btn light" data-act="demo-add">Add 40 sample players</button><button class="btn light" data-act="demo-play">Finish all games randomly</button></div></div>' : '') +
       '<div class="section card"><div class="sec-head"><h2>New ladder day</h2><span class="sub">Clears players, games and champion photos. Settings stay.</span></div><button class="btn warn" data-act="newsession">Start a new session</button></div>' +
@@ -574,7 +577,7 @@
       run('replacePlayer', { gameId: t.getAttribute('data-g'), pid: out }, function (info) { return pname(D(), info.inId) + ' is in for ' + pname(d, out); });
     }
     if (k === 'setlevel') run('setLevel', { id: t.getAttribute('data-p'), level: t.value }, function () { return pname(d, t.getAttribute('data-p')) + ' moved to ' + LV[+t.value].label; });
-    if (k === 'courtlevel') run('setCourtLevel', { court: +t.getAttribute('data-c'), level: t.value }, 'Court ' + t.getAttribute('data-c') + ' is now ' + LV[+t.value].label);
+    if (k === 'courtlevel') run('setCourtLevel', { court: +t.getAttribute('data-c'), level: t.value }, 'Court ' + t.getAttribute('data-c') + ' is now ' + (+t.value ? LV[+t.value].label : 'Flexible'));
     if (k === 'set' && t.getAttribute('data-k') === 'courtCount') {
       var before = store.state.settings.courts.length;
       run('setCourtCount', { count: t.value }, function (i) { return 'Now using ' + i.count + ' court' + (i.count > 1 ? 's' : '') + '. Court levels were rebalanced; adjust them below if needed.'; })
@@ -616,6 +619,8 @@
     }
     if (a === 'cancel' && confirm('Cancel this game? No result is recorded and the 4 players go back to the front of their line.')) run('voidGame', { id: g }, 'Game cancelled');
     if (a === 'court') run('toggleCourt', { court: +b.getAttribute('data-c') }, function (i) { return 'Court ' + b.getAttribute('data-c') + (i.off ? ' closed' : ' open'); });
+    if (a === 'allflex') run('setAllCourts', { mode: 'flex' }, 'All courts are now flexible');
+    if (a === 'balanced') run('setAllCourts', { mode: 'balanced' }, 'Courts reset to balanced levels');
     if (a === 'fill') run('fill', {}, function (i) { return i.started.length ? i.started.length + ' game(s) called' : 'No line has 4 players ready yet'; });
     if (a === 'swapwin' && game) run('editGame', game.sa != null || game.sb != null ? { id: g, winner: game.winner === 'A' ? 'B' : 'A', sa: game.sb, sb: game.sa } : { id: g, winner: game.winner === 'A' ? 'B' : 'A' }, 'Winner changed. Wins, levels and streaks updated.');
     if (a === 'editscore' && game) {

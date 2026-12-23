@@ -30,6 +30,7 @@
       streakTarget: 5,      // straight Summit wins for a prize
       maxWinners: 4,        // prizes available
       summitOnly: true,     // Summit games only on Summit courts
+      flex: false,          // Flexible courts: no home levels; next group = highest average wait of next 4
       autoFill: true,       // call the next group as soon as a court frees
       courts: courtMap(8)
     };
@@ -148,26 +149,38 @@
     return { a: [four[o[0][0]], four[o[0][1]]], b: [four[o[1][0]], four[o[1][1]]] };
   }
 
+  // Average wait (ms) of the next four in a level's line.
+  function nextFourWait(d, L, now) {
+    var q = d.queues[L].slice(0, 4);
+    if (!q.length) return 0;
+    return q.reduce(function (s, id) { return s + (now - d.players[id].queuedAt); }, 0) / q.length;
+  }
+
+  // Which level a free court takes next. Every court ranks levels by the AVERAGE wait of their next 4.
+  // A court set to Flexible (level 0) takes whichever level waited longest; a home-level court
+  // breaks ties toward its own level, and a Summit court serves The Summit first.
   function pickLevel(c, d, now) {
     var q = d.queues, S = d.settings;
-    if (c.level === 4 && q[4].length >= 4) return 4;
+    var flexCourt = !!S.flex || c.level === 0;
+    var hasSummitCourt = !S.flex && S.courts.some(function (k) { return k.level === 4; });
+    if (!flexCourt && c.level === 4 && q[4].length >= 4) return 4;
     var best = 0, bestKey = null;
     [1, 2, 3, 4].forEach(function (L) {
       if (q[L].length < 4) return;
-      if (L === 4 && S.summitOnly && c.level !== 4 && S.courts.some(function (k) { return k.level === 4; })) return;
-      var wait = now - d.players[q[L][0]].queuedAt;
-      var key = [-wait, Math.abs(L - c.level)];
-      if (!bestKey || key[0] < bestKey[0] || (key[0] === bestKey[0] && key[1] < bestKey[1])) { best = L; bestKey = key; }
+      if (L === 4 && S.summitOnly && hasSummitCourt && c.level !== 4) return;
+      var key = [-nextFourWait(d, L, now), flexCourt ? 0 : Math.abs(L - c.level), -q[L].length, L];
+      var better = !bestKey;
+      for (var i = 0; !better && i < key.length; i++) { if (key[i] !== bestKey[i]) { better = key[i] < bestKey[i]; break; } }
+      if (better) { best = L; bestKey = key; }
     });
     return best;
   }
-
   function fill(state, now) {
     var made = [];
     for (var guard = 0; guard < 40; guard++) {
       var d = derive(state, now);
       var free = d.courts.filter(function (c) { return !c.off && !c.game; })
-        .sort(function (a, b) { return ((b.level === 4) - (a.level === 4)) || (a.id - b.id); });
+        .sort(function (a, b) { return (d.settings.flex ? 0 : ((b.level === 4) - (a.level === 4))) || (a.id - b.id); });
       var done = false;
       for (var i = 0; i < free.length && !done; i++) {
         var c = free[i], L = pickLevel(c, d, now);
@@ -284,12 +297,23 @@
       var busy = s.games.filter(function (g) { return !g.void && !g.endedAt && g.court > n; })
         .map(function (g) { return g.court; }).sort(function (x, y) { return x - y; });
       if (busy.length) throw new Error('Court ' + busy.join(' & ') + ' still ' + (busy.length > 1 ? 'have games' : 'has a game') + '. Finish or cancel ' + (busy.length > 1 ? 'them' : 'it') + ' first.');
-      s.settings.courts = courtMap(n);
+      var cur = s.settings.courts, anyFlex = !!s.settings.flex || cur.some(function (c) { return c.level === 0; });
+      // Any flexible court: keep each court's setting and add new courts as Flexible. Otherwise rebuild a balanced map.
+      s.settings.courts = anyFlex ? courtMap(n).map(function (c) { var o = cur[c.id - 1]; return { id: c.id, level: (s.settings.flex || !o) ? 0 : o.level }; }) : courtMap(n);
+      s.settings.flex = false;
       s.off = (s.off || []).filter(function (c) { return c <= n; });
       return { count: n };
     },
     setCourtLevel: function (s, a) {
-      s.settings.courts.forEach(function (c) { if (c.id === a.court) c.level = clamp(parseInt(a.level, 10)); });
+      var lv = parseInt(a.level, 10);
+      if (s.settings.flex) { s.settings.flex = false; s.settings.courts.forEach(function (c) { c.level = 0; }); }
+      s.settings.courts.forEach(function (c) { if (c.id === a.court) c.level = lv === 0 ? 0 : clamp(lv); });
+      return {};
+    },
+    setAllCourts: function (s, a) {
+      var n = s.settings.courts.length;
+      s.settings.flex = false;
+      s.settings.courts = a.mode === 'flex' ? courtMap(n).map(function (c) { return { id: c.id, level: 0 }; }) : courtMap(n);
       return {};
     },
     updateSettings: function (s, a) {
@@ -297,6 +321,7 @@
       if ('streakTarget' in a) S.streakTarget = Math.max(1, Math.min(20, parseInt(a.streakTarget, 10) || 5));
       if ('maxWinners' in a) S.maxWinners = Math.max(0, Math.min(50, parseInt(a.maxWinners, 10) || 0));
       if ('summitOnly' in a) S.summitOnly = !!a.summitOnly;
+      if ('flex' in a) S.flex = !!a.flex;
       if ('autoFill' in a) S.autoFill = !!a.autoFill;
       if ('name' in a) s.session.name = String(a.name).trim() || 'Sunrise Ladder';
       if ('date' in a) s.session.date = a.date;
@@ -320,7 +345,7 @@
   }
 
   var api = { LEVELS: LEVELS, defaultState: defaultState, derive: derive, run: run, fill: fill,
-    chooseLevel: chooseLevel, isoDate: isoDate, clone: clone, courtMap: courtMap };
+    chooseLevel: chooseLevel, isoDate: isoDate, clone: clone, courtMap: courtMap, nextFourWait: nextFourWait };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Ladder = api;
 })(this);
